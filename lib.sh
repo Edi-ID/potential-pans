@@ -2592,7 +2592,7 @@ run_update() {
 #  Baris milik VPS ini disalin ke /etc/vpn-script/izin.txt (dipakai
 #  menu.sh untuk menampilkan Order By & Expiry In tanpa unduh ulang).
 # ────────────────────────────────────────────────────────
-IZIN_URL="https://raw.githubusercontent.com/Edi-ID/potential-pans/refs/heads/main/izin.txt"
+IZIN_URL="https://raw.githubusercontent.com/Edi-ID/izin/refs/heads/main/izin.txt"
 IZIN_FILE="${IZIN_FILE:-$SCRIPT_DIR/izin.txt}"
 
 # Kotak kecil gaya Potato (lebar isi 38). Dipakai hanya oleh check_izin.
