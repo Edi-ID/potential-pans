@@ -1,0 +1,12 @@
+.pro-config
+api-key.txt
+domain
+izin.txt
+db/
+backup-expired/
+expire_time/
+maxlogin/
+maxlogin.json
+.backup-*
+.penalty
+._db
