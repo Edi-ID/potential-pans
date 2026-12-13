@@ -161,7 +161,7 @@ show_header() {
   pm_kv "Version"     "1.0.30"
   pm_kv "Order By"    "$PM_ORDER"
   pm_kv "Client Name" "$ip"
-  pm_kv "Expiry In"   "$PM_EXPIRY"
+  pm_kv "Expired"   "$PM_EXPIRY"
   pm_bot
 }
 
