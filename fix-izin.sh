@@ -29,3 +29,5 @@ printf '%s\n' \
 " EXP    : $EXPIRED" \
 " IP     : $MYIP" \
 "━━━━━━━━━━━━━━━━━━━━━━"
+sleep 2
+clear
