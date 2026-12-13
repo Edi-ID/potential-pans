@@ -2658,10 +2658,10 @@ check_izin() {
 
   sisa=$(( (exp_s - today_s) / 86400 ))
   _izin_top
-  _izin_row "Version" "ID Tunnel" "$ORANGE"
+  _izin_row "Version" "1.0.30" "$ORANGE"
   _izin_row "Order By" "$name" "$ORANGE"
   _izin_row "Client" "$ip" "$ORANGE"
-  _izin_row "Expiry In" "${sisa} Days" "$ORANGE"
+  _izin_row "Expired" "${sisa} Days" "$ORANGE"
   _izin_bot
   sleep 2
 }
