@@ -204,8 +204,8 @@ sshws_menu() {
     6) do_list_ssh ;;
     7) bash "$SCRIPT_DIR/addon/sshws-pro.sh" diagnostic; echo -ne "  ${DIM}Tekan Enter...${NC}"; read -r; sshws_menu ;;
     8) do_edit_limit_ssh ;;
-  9) lock-ssh ;;
-  10) unlock-ssh ;;
+    9) lock-ssh; sshws_menu ;;
+    10) unlock-ssh; sshws_menu ;;
     0) bash "$SCRIPT_DIR/menu.sh" ;;
     *) echo -e "  ${RED}[!] Pilihan tidak valid${NC}"; sleep 1; sshws_menu ;;
   esac
