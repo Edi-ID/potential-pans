@@ -5,6 +5,7 @@
 
 SCRIPT_DIR="/etc/vpn-script"
 source "$SCRIPT_DIR/lib.sh"
+source "$SCRIPT_DIR/lock-xray.sh"
 
 # ─── Helper tampilan Potato (echo/printf biasa, lebar total 58 kolom) ──
 PM_C='\033[0;36m'          # cyan  : garis box
@@ -152,10 +153,11 @@ ss_menu() {
   pm_row2 01 'Buat Akun'        02 'Info Akun'
   pm_row2 03 'Detail Akun'      04 'Hapus Akun' "$PM_O" "$PM_R"
   pm_row2 05 'Perpanjang Akun'  06 'List Semua Akun'
-  pm_row2 07 'Edit Limit & Kuota' 00 'Kembali' "$PM_O" "$PM_D"
+  pm_row2 07 'Edit Limit & Kuota' 08 'Lock Akun'
+  pm_row2 09 'Unlock Akun' 00 'Kembali' "$PM_O" "$PM_D"
   pm_bot
   echo ""
-  echo -ne "  ${PM_G}${PM_B}[?] Pilih [0-7]${PM_N} : "
+  echo -ne "  ${PM_G}${PM_B}[?] Pilih [0-9]${PM_N} : "
   read -r choice
 
   case "$choice" in
@@ -166,6 +168,8 @@ ss_menu() {
     5) do_renew_ss ;;
     6) do_list_ss ;;
     7) do_edit_limit_ss ;;
+    8) do_lock_ss ;;
+    9) do_unlock_ss ;;
     0) bash $SCRIPT_DIR/menu.sh ;;
     *) echo -e "  ${RED}[!] Pilihan tidak valid${NC}"; sleep 1; ss_menu ;;
   esac
@@ -427,6 +431,62 @@ do_list_ss() {
   echo ""
   echo -ne "  ${DIM}Tekan Enter untuk kembali...${NC}"; read -r
   ss_menu
+}
+
+do_lock_ss() {
+  ss_header
+  echo ""
+  pm_top
+  pm_center "${YELLOW}LOCK AKUN SHADOWSOCKS${NC}"
+  pm_bot
+  echo ""
+  do_list_ss_simple
+  echo ""
+  echo -ne "  ${YELLOW}Username yang di-lock${NC}: "; read -r username
+  [[ -z "$(get_ss_info "$username")" ]] && { echo -e "  ${RED}[!] Akun tidak ditemukan!${NC}"; sleep 2; ss_menu; return; }
+  echo -ne "  ${YELLOW}Konfirmasi lock '$username'? (tidak bisa connect sampai di-unlock) [y/N]${NC}: "; read -r c
+  [[ ! "$c" =~ ^[Yy]$ ]] && { echo -e "  ${YELLOW}Dibatalkan${NC}"; sleep 1; ss_menu; return; }
+  if xl_lock ss "$username"; then
+    echo -e "  ${GREEN}[✓] Akun '$username' di-lock. Xray di-restart.${NC}"
+  else
+    echo -e "  ${RED}[!] Gagal lock: ${XL_MSG}${NC}"
+  fi
+  sleep 2; ss_menu
+}
+
+do_unlock_ss() {
+  ss_header
+  echo ""
+  pm_top
+  pm_center "${GREEN}UNLOCK AKUN SHADOWSOCKS${NC}"
+  pm_bot
+  echo ""
+  local count=0 u at
+  pm_top
+  pm_line "$(printf "  ${CYAN}%-22s %-20s${NC}" "USERNAME" "DIKUNCI PADA")"
+  pm_mid
+  while IFS= read -r u; do
+    [[ -z "$u" ]] && continue
+    at=$(jq -r '.locked_at // "-"' "$(xl_file ss "$u")" 2>/dev/null)
+    pm_line "$(printf "  ${YELLOW}%-22s %-20s${NC}" "$u" "$at")"
+    ((count++))
+  done < <(xl_list_locked ss)
+  pm_mid
+  pm_line "${YELLOW}Total${NC}: ${WHITE}$count akun terkunci${NC}"
+  pm_bot
+  if [[ "$count" -eq 0 ]]; then
+    echo ""
+    echo -e "  ${YELLOW}[!] Tidak ada akun SHADOWSOCKS yang terkunci${NC}"; sleep 2; ss_menu; return
+  fi
+  echo ""
+  echo -ne "  ${YELLOW}Username yang di-unlock${NC}: "; read -r username
+  [[ -z "$username" ]] && { echo -e "  ${RED}[!] Username kosong!${NC}"; sleep 2; ss_menu; return; }
+  if xl_unlock ss "$username"; then
+    echo -e "  ${GREEN}[✓] Akun '$username' di-unlock. Xray di-restart.${NC}"
+  else
+    echo -e "  ${RED}[!] Gagal unlock: ${XL_MSG}${NC}"
+  fi
+  sleep 2; ss_menu
 }
 
 ss_menu

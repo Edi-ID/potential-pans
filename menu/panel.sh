@@ -126,7 +126,7 @@ pm_section() { pm_mid; pm_line " ${PM_C}${PM_B}$(printf '%s' "$1" | sed 's/^ *//
 pm_head() { clear; pm_top; pm_center "${PM_B}$1${PM_N}"; pm_bot; }
 
 
-PANEL_RAW="https://raw.githubusercontent.com/Edi-ID/potential-u/refs/heads/main/deploy/install.sh"
+PANEL_RAW="https://raw.githubusercontent.com/garsella7/tese-ui/refs/heads/main/deploy"
 PANEL_WEB="/var/www/vpn-panel/index.html"
 
 panel_installed() { [[ -f "$PANEL_WEB" ]]; }
