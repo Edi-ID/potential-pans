@@ -14,7 +14,7 @@ color='#C800B1'>▬</font><font color='#D6009B'>▬</font><font
 
 color='#E30085'>▬</font><font color='#F1006F'>▬</font><br> <font
 
-color="#00FF00"> ▁▂▄▅ Atlantic Server ▅▄▂▁ </font><br> <font
+color="#00FF00"> ▂▄▅ Atlantic Server ▅▄▂ </font><br> <font
 
 color='#FF0059'>▬</font><font color='#F1006F'>▬</font><font
 
