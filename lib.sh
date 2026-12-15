@@ -1941,6 +1941,31 @@ server {
 EOF2
   done
 
+  # [8443-WS-ROOT] location "/" blok 8443: WS upgrade -> ws-dropbear
+  local https_root_location='location / {
+        root /var/www/html;
+        index index.html;
+    }'
+  if [[ -f /etc/vpn-script/.multiplex-443-active ]]; then
+    https_root_location="# SSH-WS TLS path \"/\" -> Dropbear (ws-dropbear :${WS_DROPBEAR_PORT}) untuk payload
+    # \"GET / HTTP/1.1 + Upgrade: websocket\". Request biasa (tanpa Upgrade)
+    # tetap menampilkan halaman statis seperti sebelumnya.
+    location / {
+        if (\$http_upgrade ~* \"websocket\") { proxy_pass http://127.0.0.1:${WS_DROPBEAR_PORT}; }
+        proxy_redirect off;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \"upgrade\";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_connect_timeout 60s;
+        proxy_read_timeout 3600s;
+        root /var/www/html;
+        index index.html;
+    }"
+  fi
+
   cat >> "$conf" <<EOF2
 
 # ─── Port 443 — HTTPS/TLS (ALL PROTOCOLS) ───
@@ -2072,10 +2097,7 @@ server {
         proxy_read_timeout 3600s;
     }
 
-    location / {
-        root /var/www/html;
-        index index.html;
-    }
+    ${https_root_location}
 }
 EOF2
 
