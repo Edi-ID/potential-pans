@@ -961,6 +961,22 @@ install_script_files() {
     fi
   done
 
+  # lock-ssh / unlock-ssh (tanpa .sh, jadi download manual)
+  for f in lock-ssh unlock-ssh; do
+    echo -ne "  Downloading menu/${f}..."
+    wget -q --timeout=30 "$RAW/menu/${f}" -O "$SCRIPT_DIR/menu/${f}"
+    if [[ -s "$SCRIPT_DIR/menu/${f}" ]]; then
+      chmod +x "$SCRIPT_DIR/menu/${f}"
+      cp "$SCRIPT_DIR/menu/${f}" "$BIN_DIR/${f}"
+      cp "$SCRIPT_DIR/menu/${f}" "/usr/bin/${f}"
+      chmod +x "$BIN_DIR/${f}" "/usr/bin/${f}"
+      echo -e " ${GREEN}OK${NC}"
+    else
+      echo -e " ${RED}GAGAL${NC}"
+      rm -f "$SCRIPT_DIR/menu/${f}"
+    fi
+  done
+
   mkdir -p "$SCRIPT_DIR/addon"
   echo -ne "  Downloading addon/torrent-block.sh..."
   if wget -q --timeout=30 "$RAW/addon/torrent-block.sh" -O "$SCRIPT_DIR/addon/torrent-block.sh" && [[ -s "$SCRIPT_DIR/addon/torrent-block.sh" ]]; then
