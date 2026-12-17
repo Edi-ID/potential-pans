@@ -1,0 +1,54 @@
+#!/bin/bash
+# ────────────────────────────────────────────────────────
+#   unlock-ssh : UNLOCK akun SSH / SSH-WS   (usermod -U)
+#   Pasang di /usr/bin/unlock-ssh   |   Pemakaian: unlock-ssh [username]
+#   Dipanggil dari menu SSH [10] — tidak menyentuh Xray / VMess / VLess / Trojan / SS.
+# ────────────────────────────────────────────────────────
+R='\033[0;31m'; G='\033[0;32m'; Y='\033[1;33m'; C='\033[0;36m'; N='\033[0m'
+DB_SSH="/etc/vpn-script/db/ssh.db"
+
+pause() { echo ""; read -n1 -s -r -p "  Tekan tombol apapun untuk kembali..."; echo ""; }
+
+[[ $EUID -eq 0 ]] || { echo -e "  ${R}[!] Harus dijalankan sebagai root${N}"; pause; exit 1; }
+
+user="$1"
+echo -e "  ${C}╭──────────────────────────────────────────────────────╮${N}"
+_t="🔓 UNLOCK AKUN SSH"; _w=$(( ${#_t} + 1 )); _l=$(( (54 - _w) / 2 )); _r=$(( 54 - _w - _l ))
+echo -e "  ${C}│${N}$(printf '%*s' $_l '')${Y}$_t${N}$(printf '%*s' $_r '')${C}│${N}"
+echo -e "  ${C}╰──────────────────────────────────────────────────────╯${N}"
+# daftar akun SSH yang sedang terkunci (password diawali '!$')
+locked=$(awk -F: '$2 ~ /^!\$/ {print $1}' /etc/shadow 2>/dev/null | while read -r u; do
+  id=$(id -u "$u" 2>/dev/null); [[ -n "$id" && "$id" -ge 1000 && "$id" != 65534 ]] && echo "$u"; done)
+if [[ -n "$locked" ]]; then
+  echo -e "  ${Y}Akun SSH terkunci:${N}"; echo "$locked" | sed 's/^/   • /'; echo ""
+else
+  echo -e "  ${Y}[!] Tidak ada akun SSH yang terkunci${N}"
+fi
+if [[ -z "$user" ]]; then
+  echo -ne "  ${Y}Username SSH yang di-unlock${N}: "; read -r user
+fi
+[[ -z "$user" ]] && { echo -e "  ${R}[!] Username kosong!${N}"; pause; exit 1; }
+[[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo -e "  ${R}[!] Username tidak valid${N}"; pause; exit 1; }
+
+# 1) user harus ada
+if ! id -u "$user" >/dev/null 2>&1; then
+  echo -e "  ${R}[!] User '$user' tidak ditemukan di server${N}"; pause; exit 1
+fi
+# 2) jangan sentuh root / akun sistem
+uid=$(id -u "$user")
+if (( uid < 1000 || uid == 65534 )); then
+  echo -e "  ${R}[!] '$user' adalah akun sistem, ditolak${N}"; pause; exit 1
+fi
+
+state=$(passwd -S "$user" 2>/dev/null | awk '{print $2}')
+if [[ "$state" != "L" ]]; then
+  echo -e "  ${Y}[!] Akun '$user' tidak dalam keadaan terkunci${N}"; pause; exit 0
+fi
+if usermod -U "$user" 2>/tmp/unlock-ssh.err; then
+  echo -e "  ${G}[✓] Akun SSH '$user' BERHASIL DI-UNLOCK${N}"
+  echo -e "      Akun sudah bisa login lagi."
+else
+  echo -e "  ${R}[!] Gagal unlock '$user': $(cat /tmp/unlock-ssh.err)${N}"; rm -f /tmp/unlock-ssh.err; pause; exit 1
+fi
+rm -f /tmp/unlock-ssh.err
+pause
