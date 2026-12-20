@@ -1,0 +1,1 @@
+* * * * * root /bin/bash /etc/vpn-script/addon/quota-limiter.sh >/dev/null 2>&1

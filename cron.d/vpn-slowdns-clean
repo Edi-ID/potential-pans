@@ -1,0 +1,1 @@
+*/5 * * * * root /bin/bash /etc/vpn-script/menu/slowdns.sh clean >> /var/log/vpn-slowdns-clean.log 2>&1
