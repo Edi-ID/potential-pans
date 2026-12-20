@@ -153,7 +153,7 @@ install_dropbear() {
   cat > /etc/default/dropbear <<EOF2
 NO_START=0
 DROPBEAR_PORT=442
-DROPBEAR_EXTRA_ARGS="-p 109 -p 143"
+DROPBEAR_EXTRA_ARGS="-p 109 -p 143 -b /etc/vpn-script/banner.txt"
 DROPBEAR_BANNER="/etc/vpn-script/banner.txt"
 DROPBEAR_RECEIVE_WINDOW=65536
 EOF2
