@@ -979,7 +979,7 @@ install_script_files() {
 
 
   # cron.d (file cron custom, download manual)
-  for f in vpn-panel-sample vpn-quota-limiter vpn-slowdns-clean; do
+  for f in vpn-panel-sample vpn-quota-limiter vpn-slowdns-clean vpn-delete-expired; do
     echo -ne "  Downloading cron.d/${f}..."
     wget -q --timeout=30 "$RAW/cron.d/${f}" -O "/etc/cron.d/${f}"
     if [[ -s "/etc/cron.d/${f}" ]]; then
