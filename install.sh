@@ -160,6 +160,7 @@ EOF2
 
   systemctl enable dropbear 2>/dev/null
   systemctl restart dropbear 2>/dev/null
+    sed -i -E "s|^#?Banner .*|Banner /etc/vpn-script/banner.txt|" /etc/ssh/sshd_config; grep -q "^Banner " /etc/ssh/sshd_config || echo "Banner /etc/vpn-script/banner.txt" >> /etc/ssh/sshd_config; sshd -t && systemctl restart ssh
 
   # PENTING: Dropbear menolak login (dianggap 'incorrect password') untuk
   # akun dengan shell yang TIDAK terdaftar di /etc/shells - ini bawaan
