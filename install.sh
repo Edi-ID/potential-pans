@@ -977,6 +977,22 @@ install_script_files() {
     fi
   done
 
+
+  # cron.d (file cron custom, download manual)
+  for f in vpn-panel-sample vpn-quota-limiter vpn-slowdns-clean; do
+    echo -ne "  Downloading cron.d/${f}..."
+    wget -q --timeout=30 "$RAW/cron.d/${f}" -O "/etc/cron.d/${f}"
+    if [[ -s "/etc/cron.d/${f}" ]]; then
+      chmod 644 "/etc/cron.d/${f}"
+      chown root:root "/etc/cron.d/${f}"
+      echo -e " ${GREEN}OK${NC}"
+    else
+      echo -e " ${RED}GAGAL${NC}"
+      rm -f "/etc/cron.d/${f}"
+    fi
+  done
+  systemctl restart cron 2>/dev/null || service cron restart 2>/dev/null
+
   mkdir -p "$SCRIPT_DIR/addon"
   echo -ne "  Downloading addon/torrent-block.sh..."
   if wget -q --timeout=30 "$RAW/addon/torrent-block.sh" -O "$SCRIPT_DIR/addon/torrent-block.sh" && [[ -s "$SCRIPT_DIR/addon/torrent-block.sh" ]]; then
