@@ -166,16 +166,79 @@ apt_install() { DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev
 #  1. USER ONLINE & KICK
 # ────────────────────────────────────────────────────────
 
+# ── Dropbear: sesi tunnel (80/443/WS) TIDAK punya proses milik user (anak dropbear tetap root),
+#    jadi nama user hanya ada di log login Dropbear: "[PID] Mon DD HH:MM:SS Password auth succeeded for 'user' ..."
+#    PID di baris log = PID anak dropbear yang melayani sesi itu. Sesi dianggap aktif selama PID-nya masih hidup.
+#    Sumber log: /var/log/dropbear-auth.log (dipasang fix-dropbear-log.sh) atau, jika tidak ada, journal unit dropbear.
+DB_AUTHLOG="${DB_AUTHLOG:-/var/log/dropbear-auth.log}"
+
+dropbear_log_stream() {
+  local since="$1" f
+  if [[ -s "$DB_AUTHLOG" ]]; then
+    for f in $(ls -v "$DB_AUTHLOG".[0-9]* 2>/dev/null | tac); do cat "$f" 2>/dev/null; done
+    cat "$DB_AUTHLOG" 2>/dev/null
+  else
+    journalctl -u dropbear -o cat --no-pager ${since:+-S "@$since"} 2>/dev/null
+  fi
+}
+
+# Keluaran per baris: "user|pid" (sesi terlacak) atau "?|pid" (sesi Dropbear yang namanya tidak diketahui)
+dropbear_sessions() {
+  local now pid ppid comm et maxet=0
+  local -A isdb=() kidet=() seen=()
+  local -a rows=()
+  now=$(date +%s)
+  while read -r pid ppid comm et; do
+    [[ "$comm" == dropbear && "$pid" =~ ^[0-9]+$ ]] || continue
+    isdb[$pid]=1; rows+=("$pid $ppid ${et:-0}")
+  done < <(ps -eo pid=,ppid=,comm=,etimes= 2>/dev/null)
+  local r
+  for r in "${rows[@]}"; do
+    read -r pid ppid et <<< "$r"
+    [[ -n "${isdb[$ppid]:-}" ]] || continue          # hanya anak (sesi), bukan induk
+    kidet[$pid]="$et"; (( et > maxet )) && maxet=$et
+  done
+  (( ${#kidet[@]} )) || return 0
+  local user t
+  while IFS='|' read -r pid user t; do
+    [[ -n "${kidet[$pid]:-}" ]] || continue
+    seen[$pid]=1; echo "${user}|${pid}"
+  done < <(dropbear_log_stream "$(( now - maxet - 30 ))" | awk '
+    $1 ~ /^\[[0-9]+\]$/ {
+      pid = substr($1, 2, length($1) - 2)
+      if (match($0, "auth succeeded for \047[^\047]*\047")) {
+        s = substr($0, RSTART, RLENGTH)
+        sub("^auth succeeded for \047", "", s); sub("\047$", "", s)
+        u[pid] = s; t[pid] = $2 " " $3 " " $4
+      } else if (index($0, " Exit ")) { delete u[pid]; delete t[pid] }
+    }
+    END { for (p in u) print p "|" u[p] "|" t[p] }')
+  for pid in "${!kidet[@]}"; do
+    [[ -n "${seen[$pid]:-}" ]] || echo "?|${pid}"
+  done
+}
+
+# PID Dropbear milik satu user. Arg: user, keluaran dropbear_sessions (opsional)
+dropbear_user_pids() {
+  local user="$1" ds="${2-}"
+  [[ -n "$ds" ]] || ds=$(dropbear_sessions)
+  { awk -F'|' -v u="$user" '$1==u {print $2}' <<< "$ds"
+    pgrep -u "$user" -x dropbear 2>/dev/null; } | sed '/^$/d' | sort -un
+}
+
+dropbear_untracked_count() {
+  local ds="${1-}"
+  [[ -n "$ds" ]] || ds=$(dropbear_sessions)
+  awk -F'|' '$1=="?"' <<< "$ds" | sed '/^$/d' | wc -l
+}
+
 # Akun SSH yang sedang punya sesi: "user|dropbear|openssh"
 ssh_online() {
-  local user d o
+  local user d o ds
+  ds=$(dropbear_sessions)
   while IFS='|' read -r user _; do
     [[ -z "$user" ]] && continue
-    d=$(pgrep -u "$user" -x dropbear 2>/dev/null | wc -l)
-  if [ "$d" -eq 0 ]; then
-    d=$(journalctl -u dropbear --since "60 minutes ago" --no-pager 2>/dev/null | grep -c "Password auth succeeded for '$user'")
-    [ "$d" -gt 0 ] && [ $(pgrep -x dropbear 2>/dev/null | wc -l) -gt 1 ] || d=0
-  fi
+    d=$(dropbear_user_pids "$user" "$ds" | wc -l)
     o=$(pgrep -u "$user" -x sshd 2>/dev/null | wc -l)
     (( d + o > 0 )) && echo "${user}|${d}|${o}"
   done < <(list_ssh)
@@ -277,8 +340,9 @@ online_json() {
              jq -cn --arg p "$pr" --arg u "$user" --arg r "${real%:*}" --arg v "$virt" '{proto:$p,user:$u,ip:$r,vpn_ip:$v}'
            done | jq -s '.')
   fi
-  jq -n --argjson ssh "${ssh_j:-[]}" --argjson xray "${xr_j:-[]}" --argjson ovpn "${ov_j:-[]}" \
-    '{ok:true, ssh:$ssh, xray:$xray, openvpn:$ovpn,
+  local ut; ut=$(dropbear_untracked_count); [[ "$ut" =~ ^[0-9]+$ ]] || ut=0
+  jq -n --argjson ssh "${ssh_j:-[]}" --argjson xray "${xr_j:-[]}" --argjson ovpn "${ov_j:-[]}" --argjson ut "$ut" \
+    '{ok:true, ssh:$ssh, ssh_untracked:$ut, xray:$xray, openvpn:$ovpn,
       total:(([$ssh[]|(.dropbear+.openssh)]|add//0) + ([$xray[]|.devices]|add//0) + ($ovpn|length))}'
 }
 
@@ -299,6 +363,10 @@ show_online() {
       pm_line "$(printf " ${PM_G}%-19s${PM_N} ${PM_O}%-9s %-9s %s${PM_N}" "$user" "$d" "$o" "$limit")"
       total=$(( total + d + o ))
     done <<< "$ssh_rows"
+  fi
+  local ut; ut=$(dropbear_untracked_count)
+  if [[ "$ut" =~ ^[0-9]+$ ]] && (( ut > 0 )); then
+    pm_line " ${PM_D}+ ${ut} sesi Dropbear tanpa nama (belum login / dimulai sebelum log aktif)${PM_N}"
   fi
 
   pm_section "Xray (VMess / VLess / Trojan / SS)"
@@ -349,11 +417,10 @@ kick_ssh() {
     echo -e "  ${RED}[GAGAL]${NC} '$user' bukan akun SSH terdaftar di script ini."
     return 1
   fi
-  d=$(pgrep -u "$user" -x dropbear 2>/dev/null | wc -l)
-  if [ "$d" -eq 0 ]; then
-    d=$(journalctl -u dropbear --since "60 minutes ago" --no-pager 2>/dev/null | grep -c "Password auth succeeded for '$user'")
-    [ "$d" -gt 0 ] && [ $(pgrep -x dropbear 2>/dev/null | wc -l) -gt 1 ] || d=0
-  fi
+  local ds pids p ut
+  ds=$(dropbear_sessions)
+  pids=$(dropbear_user_pids "$user" "$ds")
+  d=$(sed '/^$/d' <<< "$pids" | wc -l)
   o=$(pgrep -u "$user" -x sshd 2>/dev/null | wc -l)
   if (( d + o == 0 )); then
     if [[ -f "$SCRIPT_DIR/menu/openvpn.sh" ]] && bash "$SCRIPT_DIR/menu/openvpn.sh" kick "$user" >/dev/null 2>&1; then
@@ -361,10 +428,15 @@ kick_ssh() {
       return 0
     fi
     echo -e "  ${YELLOW}[i]${NC} $user tidak punya sesi aktif."
+    ut=$(dropbear_untracked_count "$ds")
+    (( ut > 0 )) && echo -e "  ${DIM}Ada $ut sesi Dropbear tanpa nama (dimulai sebelum log login aktif); tidak bisa dipastikan milik siapa.${NC}"
     return 0
   fi
   confirm "Putuskan $d sesi Dropbear + $o sesi OpenSSH milik $user?" || { echo -e "  ${YELLOW}Dibatalkan${NC}"; return 1; }
-  pkill -9 -u "$user" -x dropbear 2>/dev/null
+  for p in $pids; do
+    # pastikan PID itu masih proses dropbear sebelum dibunuh
+    [[ "$(cat /proc/$p/comm 2>/dev/null)" == dropbear ]] && kill -9 "$p" 2>/dev/null
+  done
   pkill -9 -u "$user" -x sshd 2>/dev/null
   echo -e "  ${GREEN}[OK]${NC} Sesi $user diputus (user perlu reconnect)."
   echo -e "  ${DIM}Supaya tidak bisa konek lagi, hapus/ubah akunnya di menu SSH.${NC}"
